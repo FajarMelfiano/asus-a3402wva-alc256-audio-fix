@@ -51,8 +51,7 @@ EXPECTED_SSID = "0x104321a4"
 
 SERVICE = """[Unit]
 Description=Enable ASUS AiO ALC256 speaker amp (GPIO2 low)
-After=sound.target dev-snd-hwC0D0.device
-Wants=dev-snd-hwC0D0.device
+After=sound.target
 
 [Service]
 Type=oneshot
