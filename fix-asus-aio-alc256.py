@@ -35,8 +35,9 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 
-HDA_IOCTL_VERB_WRITE = 0xC0084801
+HDA_IOCTL_VERB_WRITE = 0xC0084811  # _IOWR('H', 0x11, struct hda_verb_ioctl)
 AFG_NID = 0x01
 SET_GPIO_DATA = 0x715
 SET_GPIO_MASK = 0x716
@@ -50,8 +51,8 @@ EXPECTED_SSID = "0x104321a4"
 
 SERVICE = """[Unit]
 Description=Enable ASUS AiO ALC256 speaker amp (GPIO2 low)
-After=sound.target
-Wants=sound.target
+After=sound.target dev-snd-hwC0D0.device
+Wants=dev-snd-hwC0D0.device
 
 [Service]
 Type=oneshot
@@ -90,8 +91,16 @@ def find_codecs():
         yield f"/dev/snd/hwC{card}D{codec}", vendor, ssid
 
 
-def pick_codec(force):
-    codecs = list(find_codecs())
+def pick_codec(force, wait_seconds=0):
+    # At boot the service can start before snd_hda_intel probes the codec
+    # (verified 2026-12-26: /dev/snd/hwC0D0 missing, service failed, speaker
+    # silent after reboot). Wait for the codec to appear instead of failing.
+    deadline = time.time() + wait_seconds
+    while True:
+        codecs = list(find_codecs())
+        if codecs or time.time() >= deadline:
+            break
+        time.sleep(0.5)
     for hwdev, vendor, ssid in codecs:
         if vendor == EXPECTED_VENDOR and ssid == EXPECTED_SSID:
             return hwdev
@@ -186,7 +195,7 @@ def main():
         return 0
     if args.command == "apply":
         require_root()
-        return apply_fix(pick_codec(args.force))
+        return apply_fix(pick_codec(args.force, wait_seconds=60))
     if args.command == "install":
         pick_codec(args.force)  # refuse to install on the wrong machine
         install()

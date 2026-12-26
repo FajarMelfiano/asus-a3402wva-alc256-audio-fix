@@ -53,6 +53,14 @@ The script refuses to run on anything that is not ALC256 SSID
 verified your amp is GPIO2 active-low (measure it like the table above:
 play a tone, record with the internal mic, compare).
 
+Boot race (found on the first real reboot test, 2026-12-26): a service
+with only `After=sound.target` can run before `snd_hda_intel` probes the
+codec, fail with `/dev/snd/hwC0D0: No such file or directory`, and the
+speaker stays silent. The installed service therefore also waits on
+`dev-snd-hwC0D0.device`, and `apply` waits up to 60 s for the codec to
+appear. If your speaker is silent after reboot but the fix works when
+run by hand, check `systemctl status` on the service first.
+
 Also check the boring stuff first: on this machine Master/Speaker/
 Capture and the PipeWire sink/source were *all muted* on top of the
 GPIO problem, and mic gain was 60 dB (Mic Boost 30 + Capture 30),
